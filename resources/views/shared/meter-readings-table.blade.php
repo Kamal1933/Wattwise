@@ -1,4 +1,4 @@
-{{-- Expects: $readings (Collection<ActualMeterReading>) --}}
+{{-- Expects: $readings (Collection<ActualMeterReading>); optional $editable (default true) --}}
 @if ($readings->isEmpty())
     <div class="card p-6 text-sm text-slate-500">
         Belum ada catatan. Foto angka di kWh meter pada awal dan akhir bulan, lalu catat di sini untuk melihat seberapa tepat perkiraan.
@@ -13,6 +13,9 @@
                     <th scope="col" class="px-5 py-3 text-right font-medium">Pemakaian</th>
                     <th scope="col" class="px-5 py-3 text-right font-medium">Tagihan</th>
                     <th scope="col" class="px-5 py-3 text-right font-medium">Selisih dari perkiraan</th>
+                    @if ($editable ?? true)
+                        <th scope="col" class="px-3 py-3 print:hidden"><span class="sr-only">Aksi</span></th>
+                    @endif
                 </tr>
             </thead>
             <tbody class="divide-y divide-slate-100">
@@ -37,6 +40,38 @@
                                 </span>
                             @endif
                         </td>
+                        @if ($editable ?? true)
+                            @php
+                                $readingDate = $reading->reading_date->translatedFormat('j F Y');
+                                $fill = [
+                                    'id' => $reading->id,
+                                    'title' => 'Ubah catatan '.$readingDate,
+                                    'fields' => [
+                                        'reading_date' => $reading->reading_date->toDateString(),
+                                        'meter_start_kwh' => (float) $reading->meter_start_kwh,
+                                        'meter_end_kwh' => (float) $reading->meter_end_kwh,
+                                        'actual_cost_billed' => $reading->actual_cost_billed !== null ? (float) $reading->actual_cost_billed : '',
+                                        'notes' => $reading->notes,
+                                    ],
+                                ];
+                            @endphp
+                            <td class="px-3 py-2 print:hidden">
+                                <div class="flex justify-end gap-1">
+                                    <button type="button" class="btn-ghost px-2" data-dialog-open="dialog-edit-meter-reading" data-fill="{{ json_encode($fill) }}" title="Ubah catatan {{ $readingDate }}">
+                                        <x-icon name="pencil" class="size-4" />
+                                        <span class="sr-only">Ubah catatan {{ $readingDate }}</span>
+                                    </button>
+                                    <form method="POST" action="{{ route('meter-readings.destroy', $reading) }}" onsubmit="return confirm(@js('Hapus catatan meteran '.$readingDate.'?'))">
+                                        @csrf
+                                        @method('DELETE')
+                                        <button type="submit" class="btn-ghost px-2 text-red-700 hover:bg-red-50" title="Hapus catatan {{ $readingDate }}">
+                                            <x-icon name="trash" class="size-4" />
+                                            <span class="sr-only">Hapus catatan {{ $readingDate }}</span>
+                                        </button>
+                                    </form>
+                                </div>
+                            </td>
+                        @endif
                     </tr>
                 @endforeach
             </tbody>

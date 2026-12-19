@@ -6,6 +6,7 @@ use App\Models\ActualMeterReading;
 use App\Models\CalculationItem;
 use App\Models\CalculationPeriod;
 use App\Models\Household;
+use App\Models\RecommendationHistory;
 use Carbon\Carbon;
 use Illuminate\Support\Facades\DB;
 use InvalidArgumentException;
@@ -15,6 +16,9 @@ class EnergyCalculationEngine
     /**
      * Calculate monthly energy consumption in kWh for a single appliance configuration.
      * Formula: (Watt * daily_hours * usage_factor / 1000) * days_per_month * quantity
+     *
+     * usage_factor is no longer entered by users: it is derived from the category
+     * (see Appliance::defaultUsageFactorFor), e.g. 0.5 for a cycling fridge compressor.
      */
     public function calculateMonthlyKwh(
         float $powerWatt,
@@ -132,7 +136,9 @@ class EnergyCalculationEngine
             ])->save();
 
             $period->items()->delete();
-            $period->recommendations()->delete();
+            // Untouched recommendations are outdated now. Ones the user already acted on stay until the
+            // expert system re-evaluates the period, which carries their status over to the new results.
+            $period->recommendations()->where('status', RecommendationHistory::STATUS_ACTIVE)->delete();
 
             foreach ($rawItems as $item) {
                 $sharePercentage = $totalEstimatedKwh > 0
@@ -176,6 +182,55 @@ class EnergyCalculationEngine
             throw new InvalidArgumentException('Meter end reading cannot be less than start reading.');
         }
 
+        $readingDate = is_string($readingDate) ? Carbon::parse($readingDate) : $readingDate;
+
+        return ActualMeterReading::create([
+            'household_id' => $household->id,
+            'calculation_period_id' => $period?->id,
+            'reading_date' => $readingDate->toDateString(),
+            'meter_start_kwh' => $meterStartKwh,
+            'meter_end_kwh' => $meterEndKwh,
+            'actual_cost_billed' => $actualCostBilled,
+            'receipt_image_url' => $receiptImageUrl,
+            'notes' => $notes,
+        ] + $this->meterReadingFigures($meterStartKwh, $meterEndKwh, $period));
+    }
+
+    /**
+     * Correct a meter reading (typo in the numbers, date or bill) and recompute its usage and variance.
+     */
+    public function updateActualReading(
+        ActualMeterReading $reading,
+        float $meterStartKwh,
+        float $meterEndKwh,
+        Carbon|string $readingDate,
+        ?float $actualCostBilled = null,
+        ?string $notes = null
+    ): ActualMeterReading {
+        if ($meterEndKwh < $meterStartKwh) {
+            throw new InvalidArgumentException('Meter end reading cannot be less than start reading.');
+        }
+
+        $readingDate = is_string($readingDate) ? Carbon::parse($readingDate) : $readingDate;
+
+        $reading->update([
+            'reading_date' => $readingDate->toDateString(),
+            'meter_start_kwh' => $meterStartKwh,
+            'meter_end_kwh' => $meterEndKwh,
+            'actual_cost_billed' => $actualCostBilled,
+            'notes' => $notes,
+        ] + $this->meterReadingFigures($meterStartKwh, $meterEndKwh, $reading->calculationPeriod));
+
+        return $reading->fresh();
+    }
+
+    /**
+     * Real consumption between two meter numbers and its difference from the period's estimate.
+     *
+     * @return array{actual_kwh_consumed: float, variance_kwh: ?float, variance_pct: ?float}
+     */
+    protected function meterReadingFigures(float $meterStartKwh, float $meterEndKwh, ?CalculationPeriod $period): array
+    {
         $actualKwhConsumed = round($meterEndKwh - $meterStartKwh, 2);
         $varianceKwh = null;
         $variancePct = null;
@@ -188,21 +243,11 @@ class EnergyCalculationEngine
                 : 0.0;
         }
 
-        $readingDate = is_string($readingDate) ? Carbon::parse($readingDate) : $readingDate;
-
-        return ActualMeterReading::create([
-            'household_id' => $household->id,
-            'calculation_period_id' => $period?->id,
-            'reading_date' => $readingDate->toDateString(),
-            'meter_start_kwh' => $meterStartKwh,
-            'meter_end_kwh' => $meterEndKwh,
+        return [
             'actual_kwh_consumed' => $actualKwhConsumed,
-            'actual_cost_billed' => $actualCostBilled,
             'variance_kwh' => $varianceKwh,
             'variance_pct' => $variancePct,
-            'receipt_image_url' => $receiptImageUrl,
-            'notes' => $notes,
-        ]);
+        ];
     }
 
     /**

@@ -32,7 +32,7 @@
             @yield('header-actions')
 
             @if (isset($summary) && ($household ?? null))
-                <a href="{{ route('recommendations.index') }}" class="relative grid size-10 place-items-center rounded-full border border-slate-200 bg-white text-slate-600 hover:bg-slate-50" title="{{ $summary->urgentCount }} saran mendesak">
+                <a href="{{ route('analysis.index') }}" class="relative grid size-10 place-items-center rounded-full border border-slate-200 bg-white text-slate-600 hover:bg-slate-50" title="{{ $summary->urgentCount }} saran mendesak">
                     <x-icon name="bell" class="size-5" />
                     @if ($summary->urgentCount > 0)
                         <span class="absolute -top-0.5 -right-0.5 grid size-5 place-items-center rounded-full bg-red-500 text-[0.6875rem] font-bold text-white ring-2 ring-white">{{ $summary->urgentCount }}</span>

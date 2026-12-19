@@ -5,14 +5,14 @@
 
 @php
     $breadcrumbs = [
-        ['Riwayat Analisis', route('history.index')],
+        ['Laporan Konsumsi Energi', route('reports.index')],
         [$period->period_name, null],
     ];
     $actualKwh = \App\Http\Controllers\Web\ReportsController::actualKwhFor($period);
 @endphp
 
 @section('header-actions')
-    <a href="{{ route('history.index') }}" class="btn-secondary">
+    <a href="{{ route('reports.index') }}" class="btn-secondary">
         <x-icon name="arrow-left" class="size-4" />
         <span class="hidden sm:inline">Kembali</span>
     </a>

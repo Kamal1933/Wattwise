@@ -178,9 +178,8 @@ class DashboardWebTest extends TestCase
             ->assertSee('Jumlah perangkat')
             ->assertSee('Grafik konsumsi energi')
             ->assertSee('Perangkat paling boros')
-            ->assertSee('Rekomendasi cepat hari ini')
             ->assertSee('Ringkasan rekomendasi')
-            ->assertSee(route('recommendations.index'), false)
+            ->assertSee(route('analysis.index'), false)
             // Dashboard is a summary only: full lists live on their own pages.
             ->assertDontSee('Catatan meteran PLN')
             ->assertDontSee('Kenapa saran ini muncul?');
@@ -260,7 +259,8 @@ class DashboardWebTest extends TestCase
             ])
             ->assertOk()
             ->assertSee('data-reopen-dialog="dialog-add-appliance"', false)
-            ->assertSee('The name field is required.');
+            ->assertSee('Nama wajib diisi.')
+            ->assertSee('Daya (watt) minimal 0.5.');
     }
 
     public function test_appliance_can_be_updated_from_the_dashboard(): void
@@ -274,7 +274,6 @@ class DashboardWebTest extends TestCase
             'quantity' => 1,
             'daily_hours' => 6,
             'days_per_month' => 30,
-            'usage_factor' => 0.7,
         ])->assertRedirect()->assertSessionHas('status');
 
         $this->assertDatabaseHas('appliances', ['id' => $appliance->id, 'name' => 'AC Kamar Utama Baru', 'power_watt' => 500]);
@@ -304,7 +303,6 @@ class DashboardWebTest extends TestCase
             'quantity' => 1,
             'daily_hours' => 1.0,
             'days_per_month' => 20,
-            'usage_factor' => 0.8,
         ]);
 
         $response->assertRedirect();

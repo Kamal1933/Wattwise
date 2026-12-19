@@ -6,6 +6,8 @@
  * - Recommendation severity filter and appliance search
  */
 
+import { closeDialog } from './interactions';
+
 const onReady = (callback) => {
     if (document.readyState === 'loading') {
         document.addEventListener('DOMContentLoaded', callback);
@@ -54,18 +56,22 @@ const setupDialogs = () => {
                 fillApplianceForm(dialog, JSON.parse(trigger.dataset.appliance));
             }
 
+            if (trigger.dataset.fill) {
+                fillDialogForm(dialog, JSON.parse(trigger.dataset.fill));
+            }
+
             dialog.showModal();
         });
     });
 
     document.querySelectorAll('dialog').forEach((dialog) => {
         dialog.querySelectorAll('[data-dialog-close]').forEach((button) =>
-            button.addEventListener('click', () => dialog.close()),
+            button.addEventListener('click', () => closeDialog(dialog)),
         );
 
         dialog.addEventListener('click', (event) => {
             if (event.target === dialog) {
-                dialog.close();
+                closeDialog(dialog);
             }
         });
     });
@@ -79,6 +85,48 @@ const setupDialogs = () => {
         } else {
             target?.scrollIntoView({ block: 'start' });
         }
+    }
+};
+
+/**
+ * Generic edit dialogs: the trigger carries {id, title?, fields: {name: value}}. The form's
+ * data-action-template has an __ID__ placeholder that becomes the record's update URL.
+ */
+const fillDialogForm = (dialog, payload) => {
+    const form = dialog.querySelector('form');
+
+    if (!form) {
+        return;
+    }
+
+    if (form.dataset.actionTemplate) {
+        form.action = form.dataset.actionTemplate.replace('__ID__', payload.id);
+    }
+
+    form.querySelector('[name="_edit_id"]')?.setAttribute('value', payload.id);
+
+    Object.entries(payload.fields ?? {}).forEach(([name, value]) => {
+        const input = form.elements.namedItem(name);
+
+        if (!input) {
+            return;
+        }
+
+        if (input instanceof RadioNodeList) {
+            input.forEach((option) => {
+                option.checked = String(option.value) === String(value);
+            });
+        } else if (input.type === 'checkbox') {
+            input.checked = Boolean(value);
+        } else {
+            input.value = value ?? '';
+        }
+    });
+
+    const title = dialog.querySelector('[data-dialog-title]');
+
+    if (title && payload.title) {
+        title.textContent = payload.title;
     }
 };
 
@@ -200,7 +248,7 @@ const setupLandingCalculator = () => {
             .filter((row) => row.querySelector('[data-calculator-enabled]').checked)
             .map((row) => {
                 const watt = Number(row.dataset.watt);
-                const factor = Number(row.dataset.factor);
+                const factor = Number(row.dataset.factor) || 1;
                 const hours = Number(row.querySelector('[data-calculator-hours]').value);
                 const quantity = Math.max(1, Number(row.querySelector('[data-calculator-quantity]').value) || 1);
                 const kwh = ((watt * hours * factor) / 1000) * daysPerMonth * quantity;
@@ -432,3 +480,174 @@ const setupAvatarPreview = () => {
 };
 
 onReady(setupAvatarPreview);
+
+/**
+ * Knowledge base editor: add/remove IF conditions and show recommendation fields only when needed.
+ */
+const setupRuleForm = () => {
+    const form = document.querySelector('[data-rule-form]');
+
+    if (!form) {
+        return;
+    }
+
+    const list = form.querySelector('[data-condition-list]');
+    const template = form.querySelector('[data-condition-template]');
+    let nextIndex = list.querySelectorAll('[data-condition-row]').length + 100;
+
+    const groups = () => [...list.querySelectorAll('[data-condition-group]')].map((input) => Number(input.value) || 1);
+
+    form.querySelectorAll('[data-add-condition]').forEach((button) => {
+        button.addEventListener('click', () => {
+            const existing = groups();
+            const lastGroup = existing.length ? existing[existing.length - 1] : 1;
+            const group = button.dataset.addCondition === 'or' && existing.length ? Math.max(...existing) + 1 : lastGroup;
+
+            const html = template.innerHTML.replaceAll('__INDEX__', String(nextIndex++));
+            list.insertAdjacentHTML('beforeend', html);
+
+            const row = list.lastElementChild;
+            row.querySelector('[data-condition-group]').value = group;
+            row.querySelector('input[list="rule-parameters"]')?.focus();
+        });
+    });
+
+    list.addEventListener('click', (event) => {
+        const button = event.target.closest('[data-remove-condition]');
+
+        if (!button) {
+            return;
+        }
+
+        const rows = list.querySelectorAll('[data-condition-row]');
+
+        if (rows.length <= 1) {
+            rows[0].querySelectorAll('input').forEach((input) => {
+                if (!input.hasAttribute('data-condition-group')) {
+                    input.value = '';
+                }
+            });
+
+            return;
+        }
+
+        button.closest('[data-condition-row]').remove();
+    });
+
+    const toggle = form.querySelector('[data-toggle-recommendation]');
+    const fields = form.querySelector('[data-recommendation-fields]');
+
+    toggle?.addEventListener('change', () => {
+        fields.hidden = !toggle.checked;
+    });
+};
+
+onReady(setupRuleForm);
+
+/**
+ * The sidebar photo is decoration: hide it whenever the menu would otherwise need scrolling
+ * (short laptop screens, admin menu, zoomed in), so every menu item and Logout stay visible.
+ */
+const setupSidebarPhoto = () => {
+    const sidebar = document.getElementById('sidebar');
+    const photo = sidebar?.querySelector('[data-sidebar-photo]');
+
+    if (!photo) {
+        return;
+    }
+
+    const image = photo.querySelector('img');
+    const overflows = () => sidebar.scrollHeight > sidebar.clientHeight + 1;
+
+    // Full photo first, then a shorter crop, and only then hide it.
+    const fit = () => {
+        photo.hidden = false;
+        image.style.aspectRatio = '';
+
+        if (overflows()) {
+            image.style.aspectRatio = '3 / 1';
+        }
+
+        if (overflows()) {
+            photo.hidden = true;
+        }
+    };
+
+    fit();
+    image.addEventListener('load', fit);
+    window.addEventListener('resize', fit);
+};
+
+onReady(setupSidebarPhoto);
+
+/**
+ * Sidebar lantern accent: the lamp rests at the active menu item and swings over to
+ * whichever item the user hovers or focuses, then returns when the pointer leaves the menu.
+ */
+const setupNavLantern = () => {
+    const nav = document.querySelector('[data-lantern-nav]');
+    const lantern = nav?.querySelector('[data-lantern]');
+    const body = lantern?.querySelector('[data-lantern-body]');
+
+    if (!lantern || !body) {
+        return;
+    }
+
+    const links = Array.from(nav.querySelectorAll('a[href]'));
+    const restingLink = () => nav.querySelector('a[aria-current="page"]') ?? links[0];
+    let target = null;
+    let currentTop = null;
+
+    const moveTo = (link, { animate = true } = {}) => {
+        if (!link) {
+            return;
+        }
+
+        const top = Math.max(0, link.offsetTop + link.offsetHeight / 2 - body.offsetHeight / 2);
+
+        if (animate && currentTop !== null && Math.abs(top - currentTop) > 1) {
+            // Moving down makes the lamp lag behind (tilts one way), moving up the other way.
+            const distance = top - currentTop;
+            const swing = Math.sign(distance) * Math.min(22, 8 + Math.abs(distance) / 12);
+            body.style.setProperty('--lantern-swing', `${swing}deg`);
+            body.classList.remove('is-swinging');
+            void body.offsetWidth;
+            body.classList.add('is-swinging');
+        }
+
+        lantern.style.setProperty('--lantern-top', `${top}px`);
+        currentTop = top;
+
+        if (target !== link) {
+            target?.removeAttribute('data-lantern-lit');
+            link.setAttribute('data-lantern-lit', '');
+            target = link;
+        }
+    };
+
+    moveTo(restingLink(), { animate: false });
+    requestAnimationFrame(() => {
+        lantern.classList.add('is-ready');
+        requestAnimationFrame(() => lantern.classList.add('is-animated'));
+    });
+
+    links.forEach((link) => {
+        link.addEventListener('mouseenter', () => moveTo(link));
+        link.addEventListener('focus', () => moveTo(link));
+    });
+
+    nav.addEventListener('mouseleave', () => moveTo(restingLink()));
+    nav.addEventListener('focusout', (event) => {
+        if (!nav.contains(event.relatedTarget)) {
+            moveTo(restingLink());
+        }
+    });
+
+    body.addEventListener('animationend', () => body.classList.remove('is-swinging'));
+
+    const reposition = () => moveTo(target ?? restingLink(), { animate: false });
+    window.addEventListener('resize', reposition);
+    document.fonts?.ready.then(reposition);
+};
+
+onReady(setupNavLantern);

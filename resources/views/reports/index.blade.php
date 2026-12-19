@@ -12,7 +12,8 @@
         'cost' => (float) $period->total_estimated_cost,
         'actual' => \App\Http\Controllers\Web\ReportsController::actualKwhFor($period),
     ]);
-    $maxKwh = max(1, (float) $rows->max(fn ($row) => max($row['kwh'], $row['actual'] ?? 0)));
+    $chartRows = $rows->take(-12);
+    $maxKwh = max(1, (float) $chartRows->max(fn ($row) => max($row['kwh'], $row['actual'] ?? 0)));
     $avgKwh = $rows->avg('kwh') ?? 0;
 @endphp
 
@@ -43,7 +44,7 @@
                 <div class="card p-5">
                     <p class="text-sm text-slate-500">Rata-rata per bulan</p>
                     <p class="mt-1 text-2xl font-bold text-navy tabular-nums">{{ $number($avgKwh) }} kWh</p>
-                    <p class="text-xs text-slate-500">dari {{ $rows->count() }} periode terakhir</p>
+                    <p class="text-xs text-slate-500">dari {{ $rows->count() }} periode</p>
                 </div>
                 <div class="card p-5">
                     <p class="text-sm text-slate-500">Total perkiraan biaya</p>
@@ -65,7 +66,7 @@
                     <p class="mt-4 text-sm text-slate-500">Belum ada data periode.</p>
                 @else
                     <div class="mt-6 flex h-56 items-end gap-3 overflow-x-auto border-b border-slate-200 pb-0" role="img" aria-label="Grafik batang konsumsi per bulan">
-                        @foreach ($rows as $row)
+                        @foreach ($chartRows as $row)
                             <div class="flex min-w-12 flex-1 flex-col items-center gap-1">
                                 <span class="text-[0.6875rem] font-semibold text-navy tabular-nums">{{ $number($row['kwh'], 0) }}</span>
                                 <div class="flex h-44 w-full items-end justify-center gap-1">
@@ -78,7 +79,7 @@
                         @endforeach
                     </div>
                     <div class="mt-2 flex gap-3 overflow-x-auto">
-                        @foreach ($rows as $row)
+                        @foreach ($chartRows as $row)
                             <span class="min-w-12 flex-1 text-center text-xs text-slate-500">{{ $row['label'] }}</span>
                         @endforeach
                     </div>
@@ -86,7 +87,8 @@
             </section>
 
             <section aria-labelledby="report-table-title">
-                <h2 id="report-table-title" class="mb-4 text-xl font-bold tracking-tight text-navy">Perkiraan dibanding meteran</h2>
+                <h2 id="report-table-title" class="text-xl font-bold tracking-tight text-navy">Perkiraan dibanding meteran</h2>
+                <p class="mt-1 mb-4 text-sm text-slate-500">Selisih = (meteran − perkiraan) ÷ meteran. Angka positif berarti pemakaian sebenarnya lebih besar dari perkiraan; dalam ±10% dianggap akurat. Klik nama periode untuk melihat rincian dan rekomendasinya.</p>
                 @if ($rows->isEmpty())
                     <div class="card p-6 text-sm text-slate-500">Belum ada data periode.</div>
                 @else
@@ -103,7 +105,8 @@
                             </thead>
                             <tbody class="divide-y divide-slate-100 tabular-nums">
                                 @foreach ($rows->reverse() as $row)
-                                    @php $diff = $row['actual'] !== null && $row['kwh'] > 0 ? ($row['actual'] - $row['kwh']) / $row['kwh'] * 100 : null; @endphp
+                                    {{-- Same formula as the meter table: difference relative to the real (meter) usage. --}}
+                                    @php $diff = $row['actual'] !== null && $row['actual'] > 0 ? ($row['actual'] - $row['kwh']) / $row['actual'] * 100 : null; @endphp
                                     <tr>
                                         <td class="px-5 py-3">
                                             <a href="{{ route('history.show', $row['period']) }}" class="font-medium text-electric hover:underline print:text-ink">{{ $row['period']->period_name }}</a>
@@ -126,6 +129,10 @@
                 <h2 id="report-meter-title" class="mb-4 text-xl font-bold tracking-tight text-navy">Catatan meteran PLN</h2>
                 @include('shared.meter-readings-table')
             </section>
+
+            <x-dialog id="dialog-edit-meter-reading" title="Ubah catatan meteran" description="Perbaiki angka meteran, tanggal, atau tagihan. Pemakaian dan selisihnya dihitung ulang.">
+                @include('shared.forms.meter-reading-edit')
+            </x-dialog>
         </div>
     @endif
 @endsection

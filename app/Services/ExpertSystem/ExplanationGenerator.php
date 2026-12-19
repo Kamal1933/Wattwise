@@ -2,6 +2,7 @@
 
 namespace App\Services\ExpertSystem;
 
+use App\Models\ApplianceCategory;
 use App\Models\ExpertRule;
 use App\Models\RuleCondition;
 use Illuminate\Support\Collection;
@@ -56,6 +57,13 @@ class ExplanationGenerator
     ];
 
     /**
+     * Category code => name, loaded once per instance (see categoryName()).
+     *
+     * @var array<string, string>|null
+     */
+    protected ?array $categoryNames = null;
+
+    /**
      * Build the evidence text from the rule conditions that were actually satisfied,
      * so the explanation always matches the thresholds stored in the database.
      *
@@ -103,6 +111,49 @@ class ExplanationGenerator
         }
 
         return $evidence;
+    }
+
+    /**
+     * Write a fired rule as a JIKA–MAKA (IF–THEN) statement, for showing the reasoning to users.
+     *
+     * "if" lists the conditions of the group that held (joined with DAN), "facts" the actual values that
+     * satisfied them, and "then" what the rule concluded: a derived fact and/or a recommendation.
+     *
+     * @param  Collection<int, RuleCondition>  $matchedConditions
+     * @param  array<string, mixed>  $facts
+     * @param  array<string, string>  $valueLabels  Raw comparison value => display label (e.g. category codes to names).
+     * @return array{if: list<string>, facts: list<string>, then: list<string>, group: int|null, group_count: int}
+     */
+    public function describeIfThen(ExpertRule $rule, Collection $matchedConditions, array $facts, array $valueLabels = []): array
+    {
+        $then = [];
+        if ($rule->conclusion_fact) {
+            $then[] = $this->labelFor($rule->conclusion_fact).' = '.$this->formatFact($rule->conclusion_fact, $rule->assertedValue());
+        }
+        if ($rule->produces_recommendation) {
+            $then[] = "berikan rekomendasi \u{201C}{$rule->title}\u{201D}";
+        }
+
+        $groupCount = $rule->conditions->pluck('condition_group')->unique()->count();
+
+        return [
+            'if' => $matchedConditions->map(fn (RuleCondition $condition): string => $this->describeCondition($condition, $valueLabels))->values()->all(),
+            'facts' => $matchedConditions
+                ->map(function (RuleCondition $condition) use ($facts, $valueLabels): string {
+                    $value = $facts[$condition->parameter_name] ?? null;
+                    $shown = is_string($value) && isset($valueLabels[$value])
+                        ? $valueLabels[$value]
+                        : $this->formatFact($condition->parameter_name, $value);
+
+                    return $this->labelFor($condition->parameter_name).' = '.$shown;
+                })
+                ->unique()
+                ->values()
+                ->all(),
+            'then' => $then,
+            'group' => $groupCount > 1 ? (int) ($matchedConditions->first()?->condition_group ?? 1) : null,
+            'group_count' => max($groupCount, 1),
+        ];
     }
 
     /**
@@ -159,6 +210,11 @@ class ExplanationGenerator
             return '-';
         }
 
+        // Rules compare category codes, but people read category names ("lighting" -> "Penerangan & Lampu").
+        if ($param === 'category_code' && is_string($value)) {
+            return $this->categoryName($value);
+        }
+
         if (is_bool($value) || in_array($value, ['true', 'false'], true)) {
             return in_array($value, [true, 'true'], true) ? 'ya' : 'tidak';
         }
@@ -193,7 +249,10 @@ class ExplanationGenerator
     protected function formatComparisonValue(string $param, string $operator, string $comparisonValue): string
     {
         if ($operator === 'IN') {
-            return implode(', ', array_map('trim', explode(',', $comparisonValue)));
+            return implode(', ', array_map(
+                fn (string $item): string => $this->formatFact($param, trim($item)),
+                explode(',', $comparisonValue)
+            ));
         }
 
         if ($operator === 'CONTAINS') {
@@ -222,6 +281,18 @@ class ExplanationGenerator
         $quantity = (int) ($facts['quantity'] ?? 1);
 
         $savedKwh = 0.0;
+
+        // A percentage set on the rule (e.g. from the admin form) takes precedence.
+        if ($rule->saving_percent !== null) {
+            // Appliance rules save on that appliance; household rules on the whole house.
+            $baseKwh = array_key_exists('monthly_kwh', $facts) ? $monthlyKwh : (float) ($facts['total_estimated_kwh'] ?? 0.0);
+            $savedKwh = $baseKwh * ((float) $rule->saving_percent / 100);
+
+            return [
+                'kwh' => round($savedKwh, 2),
+                'cost' => round(round($savedKwh, 2) * $ratePerKwh, 2),
+            ];
+        }
 
         switch ($rule->rule_code) {
             case 'R-DOM-01':
@@ -268,5 +339,15 @@ class ExplanationGenerator
             'kwh' => $savedKwh,
             'cost' => $savedCost,
         ];
+    }
+
+    /**
+     * Display name of an appliance category code; unknown codes are shown as they are.
+     */
+    protected function categoryName(string $code): string
+    {
+        $this->categoryNames ??= ApplianceCategory::pluck('name', 'code')->all();
+
+        return $this->categoryNames[$code] ?? $code;
     }
 }

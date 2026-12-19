@@ -33,7 +33,6 @@
                     <div><dt class="text-slate-500">Jumlah unit</dt><dd class="mt-0.5 font-semibold text-ink tabular-nums">{{ $appliance->quantity }}</dd></div>
                     <div><dt class="text-slate-500">Jam per hari</dt><dd class="mt-0.5 font-semibold text-ink tabular-nums">{{ $number($appliance->daily_hours) }} jam</dd></div>
                     <div><dt class="text-slate-500">Hari per bulan</dt><dd class="mt-0.5 font-semibold text-ink tabular-nums">{{ $appliance->days_per_month }} hari</dd></div>
-                    <div><dt class="text-slate-500">Faktor pemakaian</dt><dd class="mt-0.5 font-semibold text-ink tabular-nums">{{ $number($appliance->usage_factor, 2) }}</dd></div>
                     <div><dt class="text-slate-500">Rumah tangga</dt><dd class="mt-0.5 font-semibold text-ink">{{ $household?->name }}</dd></div>
                 </dl>
                 <div class="mt-5 grid grid-cols-1 gap-3 sm:grid-cols-3">

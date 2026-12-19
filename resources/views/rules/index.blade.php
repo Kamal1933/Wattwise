@@ -21,10 +21,16 @@
                 Semua aturan JIKA–MAKA yang dipakai mesin forward chaining, diurutkan dari prioritas tertinggi (angka terkecil dijalankan lebih dulu).
             </p>
         </div>
-        <button type="button" class="btn-secondary print:hidden" onclick="window.print()">
-            <x-icon name="printer" class="size-4" />
-            Cetak / simpan PDF
-        </button>
+        <div class="flex flex-wrap gap-2 print:hidden">
+            <button type="button" class="btn-secondary" onclick="window.print()">
+                <x-icon name="printer" class="size-4" />
+                Cetak / simpan PDF
+            </button>
+            <a href="{{ route('dashboard.rules.create') }}" class="btn-primary">
+                <x-icon name="plus" class="size-4" />
+                Tambah aturan
+            </a>
+        </div>
     </header>
 
     {{-- Summary --}}
@@ -95,6 +101,32 @@
                             @unless ($rule['is_active'])
                                 <span class="rounded-md bg-slate-200 px-2 py-1 font-semibold text-slate-700">Nonaktif</span>
                             @endunless
+                            @if ($rule['used_count'] > 0)
+                                <span class="rounded-md bg-white px-2 py-1 font-medium text-slate-600 ring-1 ring-slate-200">Dipakai {{ $rule['used_count'] }}×</span>
+                            @endif
+
+                            <div class="ml-auto flex flex-wrap items-center gap-1 print:hidden">
+                                <a href="{{ route('dashboard.rules.edit', $rule['id']) }}" class="btn-ghost px-2 py-1 text-xs text-electric">
+                                    <x-icon name="pencil" class="size-3.5" /> Ubah
+                                </a>
+                                <form method="POST" action="{{ route('dashboard.rules.toggle', $rule['id']) }}">
+                                    @csrf
+                                    @method('PATCH')
+                                    <button type="submit" class="btn-ghost px-2 py-1 text-xs text-slate-700">
+                                        {{ $rule['is_active'] ? 'Nonaktifkan' : 'Aktifkan' }}
+                                    </button>
+                                </form>
+                                <form method="POST" action="{{ route('dashboard.rules.destroy', $rule['id']) }}"
+                                      onsubmit="return confirm(@js($rule['used_count'] > 0
+                                          ? 'Aturan '.$rule['code'].' sudah dipakai di riwayat analisis, jadi akan dinonaktifkan, bukan dihapus. Lanjutkan?'
+                                          : 'Hapus aturan '.$rule['code'].'? Tindakan ini tidak bisa dibatalkan.'))">
+                                    @csrf
+                                    @method('DELETE')
+                                    <button type="submit" class="btn-ghost px-2 py-1 text-xs text-red-700 hover:bg-red-50">
+                                        <x-icon name="trash" class="size-3.5" /> Hapus
+                                    </button>
+                                </form>
+                            </div>
                         </div>
 
                         <div class="p-5">
@@ -131,6 +163,9 @@
                                         @endif
                                         @if ($rule['produces_recommendation'])
                                             <li>Berikan rekomendasi <strong class="font-semibold">{{ $rule['title'] }}</strong></li>
+                                            @if ($rule['saving_percent'] !== null)
+                                                <li class="text-slate-600">Estimasi hemat {{ $number($rule['saving_percent'], 0) }}% dari kWh {{ $rule['scope'] === 'household' ? 'rumah' : 'peralatan' }}</li>
+                                            @endif
                                         @endif
                                     </ul>
                                 </div>

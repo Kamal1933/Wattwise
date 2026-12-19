@@ -11,29 +11,11 @@ use Illuminate\Support\Facades\Gate;
 use Illuminate\View\View;
 
 /**
- * Riwayat Analisis: every saved calculation period and a read-only snapshot of each.
+ * Riwayat: read-only snapshot of one saved period, opened from the Laporan page.
  */
 class HistoryController extends Controller
 {
     use ResolvesHouseholdContext;
-
-    public function index(Request $request): View
-    {
-        $context = $this->householdContext($request);
-
-        $periods = $context['household']
-            ? CalculationPeriod::where('household_id', $context['household']->id)
-                ->withCount(['items', 'recommendations'])
-                ->withSum('recommendations', 'estimated_cost_saving')
-                ->with('actualMeterReadings')
-                ->orderByDesc('start_date')
-                ->orderByDesc('id')
-                ->paginate(12)
-                ->withQueryString()
-            : null;
-
-        return view('history.index', $context + ['periods' => $periods]);
-    }
 
     public function show(Request $request, CalculationPeriod $period): View
     {

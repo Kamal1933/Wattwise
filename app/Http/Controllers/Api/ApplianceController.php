@@ -38,7 +38,6 @@ class ApplianceController extends Controller
             'quantity' => ['required', 'integer', 'min:1', 'max:100'],
             'daily_hours' => ['required', 'numeric', 'min:0.1', 'max:24.0'],
             'days_per_month' => ['required', 'integer', 'min:1', 'max:31'],
-            'usage_factor' => ['required', 'numeric', 'min:0.05', 'max:1.0'],
             'is_active' => ['sometimes', 'boolean'],
         ]);
 
@@ -61,7 +60,6 @@ class ApplianceController extends Controller
             'quantity' => ['sometimes', 'integer', 'min:1', 'max:100'],
             'daily_hours' => ['sometimes', 'numeric', 'min:0.1', 'max:24.0'],
             'days_per_month' => ['sometimes', 'integer', 'min:1', 'max:31'],
-            'usage_factor' => ['sometimes', 'numeric', 'min:0.05', 'max:1.0'],
             'is_active' => ['sometimes', 'boolean'],
         ]);
 

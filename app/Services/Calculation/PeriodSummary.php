@@ -53,6 +53,16 @@ class PeriodSummary
 
     public float $savingCost;
 
+    /** Recommendations the user marked as done, and what they save. */
+    public int $implementedCount;
+
+    public float $implementedSavingKwh;
+
+    public float $implementedSavingCost;
+
+    /** @var Collection<string, int> status => count */
+    public Collection $statusCounts;
+
     public function __construct(
         public ?CalculationPeriod $period,
         public ?Household $household,
@@ -73,13 +83,26 @@ class PeriodSummary
             $this->costChange = self::percentChange($this->totalCost, (float) $previous->total_estimated_cost);
         }
 
+        // Open recommendations first (most severe on top); implemented and dismissed ones go last.
         $this->recommendations = ($period?->recommendations ?? collect())
-            ->sortBy(fn (RecommendationHistory $rec): int => (int) array_search($rec->severity, self::SEVERITY_ORDER, true))
+            ->sortBy(fn (RecommendationHistory $rec): array => [
+                $rec->isOpen() ? 0 : 1,
+                (int) array_search($rec->severity, self::SEVERITY_ORDER, true),
+                $rec->id,
+            ])
             ->values();
+        $open = $this->recommendations->filter->isOpen();
+        $implemented = $this->recommendations->where('status', RecommendationHistory::STATUS_IMPLEMENTED);
+
         $this->severityCounts = $this->recommendations->countBy('severity');
-        $this->urgentCount = $this->recommendations->whereIn('severity', ['critical', 'high'])->count();
-        $this->savingKwh = (float) $this->recommendations->sum('estimated_kwh_saving');
-        $this->savingCost = (float) $this->recommendations->sum('estimated_cost_saving');
+        $this->statusCounts = $this->recommendations->countBy('status');
+        // "Potential" savings and urgency only count what the user still has to act on.
+        $this->urgentCount = $open->whereIn('severity', ['critical', 'high'])->count();
+        $this->savingKwh = (float) $open->sum('estimated_kwh_saving');
+        $this->savingCost = (float) $open->sum('estimated_cost_saving');
+        $this->implementedCount = $implemented->count();
+        $this->implementedSavingKwh = (float) $implemented->sum('estimated_kwh_saving');
+        $this->implementedSavingCost = (float) $implemented->sum('estimated_cost_saving');
 
         $this->chartSegments = $this->buildChartSegments();
     }

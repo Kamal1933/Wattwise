@@ -124,7 +124,6 @@ class AppliancesController extends Controller
             'quantity' => ['required', 'integer', 'min:1', 'max:100'],
             'daily_hours' => ['required', 'numeric', 'min:0.1', 'max:24.0'],
             'days_per_month' => ['required', 'integer', 'min:1', 'max:31'],
-            'usage_factor' => ['required', 'numeric', 'min:0.05', 'max:1.0'],
             'photo' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:2048'],
             'remove_photo' => ['sometimes', 'boolean'],
         ]);

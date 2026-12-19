@@ -30,7 +30,6 @@ class ReportsController extends Controller
                 ->with('actualMeterReadings')
                 ->orderByDesc('start_date')
                 ->orderByDesc('id')
-                ->take(12)
                 ->get()
                 ->unique(fn (CalculationPeriod $period): string => $period->start_date->format('Y-m'))
                 ->sortBy('start_date')
@@ -78,6 +77,40 @@ class ReportsController extends Controller
         $this->rememberHousehold($household);
 
         return $this->backWithStatus('Catatan meteran disimpan.', 'reports.index');
+    }
+
+    public function updateMeterReading(Request $request, ActualMeterReading $reading, EnergyCalculationEngine $engine): RedirectResponse
+    {
+        Gate::authorize('update', $reading->household);
+
+        $validated = $request->validate([
+            'reading_date' => ['required', 'date'],
+            'meter_start_kwh' => ['required', 'numeric', 'min:0'],
+            'meter_end_kwh' => ['required', 'numeric', 'gte:meter_start_kwh'],
+            'actual_cost_billed' => ['nullable', 'numeric', 'min:0'],
+            'notes' => ['nullable', 'string', 'max:255'],
+        ]);
+
+        $engine->updateActualReading(
+            reading: $reading,
+            meterStartKwh: (float) $validated['meter_start_kwh'],
+            meterEndKwh: (float) $validated['meter_end_kwh'],
+            readingDate: $validated['reading_date'],
+            actualCostBilled: isset($validated['actual_cost_billed']) ? (float) $validated['actual_cost_billed'] : null,
+            notes: $validated['notes'] ?? null
+        );
+
+        return $this->backWithStatus('Catatan meteran diperbarui.', 'reports.index');
+    }
+
+    public function destroyMeterReading(ActualMeterReading $reading): RedirectResponse
+    {
+        Gate::authorize('update', $reading->household);
+
+        $date = $reading->reading_date->translatedFormat('j F Y');
+        $reading->delete();
+
+        return $this->backWithStatus("Catatan meteran {$date} dihapus.", 'reports.index');
     }
 
     /**

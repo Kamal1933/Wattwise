@@ -30,7 +30,7 @@ class BrandingTest extends TestCase
             ->assertOk()
             ->assertSee(asset('favicon.svg'), false)
             ->assertSee(asset('apple-touch-icon.png'), false)
-            ->assertSee(asset('images/logo/wattwise-mark-light.svg'), false);
+            ->assertSee(asset('images/logo/wattwise-mark.svg'), false);
     }
 
     public function test_dashboard_sidebar_shows_logo_and_favicons(): void

@@ -54,7 +54,6 @@ class AppliancePhotoTest extends TestCase
             'quantity' => 1,
             'daily_hours' => 24,
             'days_per_month' => 30,
-            'usage_factor' => 0.5,
         ], $overrides);
     }
 
@@ -132,6 +131,24 @@ class AppliancePhotoTest extends TestCase
                 ->assertSee(asset('images/appliances/kulkas.jpg'), false);
         } finally {
             unlink($path);
+        }
+    }
+
+    public function test_default_photo_name_with_spaces_is_also_recognised(): void
+    {
+        $path = public_path('images/appliances/mesin cuci.jpeg');
+        $photo = UploadedFile::fake()->image('mesin cuci.jpeg');
+        copy($photo->getPathname(), $path);
+        ApplianceArt::flushDefaultPhotoCache();
+
+        try {
+            $this->assertSame(
+                asset('images/appliances/mesin%20cuci.jpeg').'?v='.filemtime($path),
+                ApplianceArt::defaultPhotoFor('washer')
+            );
+        } finally {
+            unlink($path);
+            ApplianceArt::flushDefaultPhotoCache();
         }
     }
 }

@@ -41,6 +41,7 @@ class AdminRuleController extends Controller
             'conclusion_value' => ['nullable', 'string', 'max:100'],
             'severity' => ['required', 'in:low,medium,high,critical'],
             'priority' => ['required', 'integer', 'min:1', 'max:1000'],
+            'saving_percent' => ['nullable', 'numeric', 'min:0', 'max:100'],
             'is_active' => ['sometimes', 'boolean'],
             'conditions' => ['required', 'array', 'min:1'],
             'conditions.*.condition_group' => ['sometimes', 'integer', 'min:1', 'max:50'],
@@ -91,6 +92,7 @@ class AdminRuleController extends Controller
             'conclusion_value' => ['sometimes', 'nullable', 'string', 'max:100'],
             'severity' => ['sometimes', 'in:low,medium,high,critical'],
             'priority' => ['sometimes', 'integer', 'min:1', 'max:1000'],
+            'saving_percent' => ['sometimes', 'nullable', 'numeric', 'min:0', 'max:100'],
             'is_active' => ['sometimes', 'boolean'],
             'conditions' => ['nullable', 'array'],
             'conditions.*.condition_group' => ['sometimes', 'integer', 'min:1', 'max:50'],
@@ -124,10 +126,21 @@ class AdminRuleController extends Controller
     {
         $this->authorizeAdmin($request);
 
-        $rule->delete();
+        $usage = $rule->deleteOrDeactivate();
+
+        if ($usage > 0) {
+            return response()->json([
+                'message' => "Expert rule {$rule->rule_code} is used by {$usage} recommendation(s) in the history, so it was deactivated instead of deleted.",
+                'deleted' => false,
+                'deactivated' => true,
+                'rule' => $rule->fresh('conditions'),
+            ]);
+        }
 
         return response()->json([
             'message' => 'Expert rule deleted successfully',
+            'deleted' => true,
+            'deactivated' => false,
         ]);
     }
 

@@ -65,9 +65,8 @@ class ApiIntegrationTest extends TestCase
                 'name' => 'AC Ruang Tamu',
                 'power_watt' => 800,
                 'quantity' => 1,
-                'daily_hours' => 10,
+                'daily_hours' => 8,
                 'days_per_month' => 30,
-                'usage_factor' => 0.8,
             ]);
 
         $applianceResponse->assertStatus(201);

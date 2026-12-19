@@ -60,11 +60,23 @@ class ForwardChainingEngine
         $this->lastTrace = $this->summarizeTrace($inference['firings']);
 
         return DB::transaction(function () use ($period, $inference): Collection {
+            // Keep what the user decided (implemented, dismissed, ...) for recommendations that fire
+            // again for the same rule and subject in this period.
+            $previousStatus = $period->recommendations()
+                ->whereNotNull('context_key')
+                ->where('status', '!=', RecommendationHistory::STATUS_ACTIVE)
+                ->get(['rule_id', 'context_key', 'status', 'status_changed_at'])
+                ->keyBy(fn (RecommendationHistory $rec): string => $rec->rule_id.'|'.$rec->context_key);
+
             $period->recommendations()->delete();
 
             return collect($inference['firings'])
                 ->filter(fn (array $firing): bool => $firing['rule']->produces_recommendation)
-                ->map(fn (array $firing): RecommendationHistory => $this->createRecommendationRecord($period, $firing))
+                ->map(fn (array $firing): RecommendationHistory => $this->createRecommendationRecord(
+                    $period,
+                    $firing,
+                    $previousStatus->get($firing['rule']->id.'|'.$this->contextKeyFor($firing))
+                ))
                 ->values();
         });
     }
@@ -360,7 +372,7 @@ class ForwardChainingEngine
      *
      * @param  array{rule: ExpertRule, facts: array<string, mixed>, matched_conditions: Collection<int, RuleCondition>, derived_from: array<string, string>}  $firing
      */
-    protected function createRecommendationRecord(CalculationPeriod $period, array $firing): RecommendationHistory
+    protected function createRecommendationRecord(CalculationPeriod $period, array $firing, ?RecommendationHistory $previous = null): RecommendationHistory
     {
         $rule = $firing['rule'];
         $facts = $firing['facts'];
@@ -379,6 +391,7 @@ class ForwardChainingEngine
             'calculation_period_id' => $period->id,
             'rule_id' => $rule->id,
             'rule_code' => $rule->rule_code,
+            'context_key' => $this->contextKeyFor($firing),
             'title' => $rule->title,
             'severity' => $rule->severity,
             'explanation_evidence' => $evidence,
@@ -386,8 +399,23 @@ class ForwardChainingEngine
             'actionable_steps' => $this->explanationGenerator->formatRecommendation((string) $rule->actionable_steps, $facts),
             'estimated_kwh_saving' => $savings['kwh'],
             'estimated_cost_saving' => $savings['cost'],
-            'status' => 'active',
+            'status' => $previous->status ?? RecommendationHistory::STATUS_ACTIVE,
+            'status_changed_at' => $previous?->status_changed_at,
         ]);
+    }
+
+    /**
+     * Stable identifier of what a rule fired for: the household, or one appliance.
+     *
+     * @param  array{rule: ExpertRule, facts: array<string, mixed>}  $firing
+     */
+    protected function contextKeyFor(array $firing): string
+    {
+        if ($firing['rule']->isHouseholdScoped()) {
+            return 'household';
+        }
+
+        return 'appliance:'.($firing['facts']['appliance_id'] ?? 'unknown');
     }
 
     /**

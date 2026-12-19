@@ -1,4 +1,4 @@
-{{-- Expects: $recommendations (sorted), $severityCounts; optional $emptyMessage, $showFilter --}}
+{{-- Expects: $recommendations (sorted), $severityCounts; optional $emptyMessage, $showFilter, $showStatusActions --}}
 @if ($recommendations->isEmpty())
     <div class="card flex items-center gap-4 p-6 text-sm text-slate-600">
         <span class="grid size-10 shrink-0 place-items-center rounded-full bg-emerald-50 text-emerald-600">
@@ -31,7 +31,8 @@
                     ->map(fn ($line) => trim(preg_replace('/^\d+[.)]\s*/', '', $line)))
                     ->filter();
             @endphp
-            <article data-severity="{{ $rec->severity }}" class="card relative flex flex-col overflow-hidden p-5 pl-6">
+            @php $isOpen = $rec->isOpen(); @endphp
+            <article id="rec-{{ $rec->id }}" data-severity="{{ $rec->severity }}" data-status="{{ $rec->status }}" class="card relative flex scroll-mt-24 flex-col overflow-hidden p-5 pl-6 {{ $isOpen ? '' : 'bg-ice/70' }}">
                 <span class="absolute inset-y-0 left-0 w-1 {{ $meta['rail'] }}" aria-hidden="true"></span>
 
                 <div class="flex flex-wrap items-center gap-2">
@@ -44,7 +45,7 @@
                     @endif
                 </div>
 
-                <h3 class="mt-3 font-semibold text-navy">{{ $rec->title }}</h3>
+                <h3 class="mt-3 font-semibold {{ $isOpen ? 'text-navy' : 'text-slate-500' }}">{{ $rec->title }}</h3>
                 <p class="mt-1.5 text-sm leading-relaxed text-slate-600">{{ $rec->recommendation_text }}</p>
 
                 @if ($steps->isNotEmpty())
@@ -58,7 +59,41 @@
                     </ol>
                 @endif
 
-                <details class="group mt-4 border-t border-slate-100 pt-3">
+                @if ($showStatusActions ?? true)
+                    @php
+                        $statusTone = [
+                            'active' => 'bg-slate-100 text-slate-700',
+                            'acknowledged' => 'bg-electric-50 text-electric',
+                            'implemented' => 'bg-emerald-50 text-emerald-800',
+                            'dismissed' => 'bg-slate-200 text-slate-600',
+                        ][$rec->status] ?? 'bg-slate-100 text-slate-700';
+                        $actions = match ($rec->status) {
+                            'implemented', 'dismissed' => ['active' => 'Buka lagi'],
+                            default => ['implemented' => 'Sudah dijalankan', 'dismissed' => 'Abaikan'],
+                        };
+                    @endphp
+                    <div class="mt-4 flex flex-wrap items-center gap-2 border-t border-slate-100 pt-3">
+                        <span class="inline-flex items-center gap-1 rounded-md px-2 py-0.5 text-xs font-semibold {{ $statusTone }}">
+                            @if ($rec->status === 'implemented') <x-icon name="check" class="size-3.5" /> @endif
+                            {{ $rec->statusLabel() }}
+                        </span>
+                        <div class="ml-auto flex flex-wrap gap-1.5">
+                            @foreach ($actions as $status => $label)
+                                <form method="POST" action="{{ route('recommendations.status', $rec) }}">
+                                    @csrf
+                                    @method('PATCH')
+                                    <input type="hidden" name="status" value="{{ $status }}">
+                                    <button type="submit" class="btn-secondary px-3 py-1.5 text-xs {{ $status === 'implemented' ? 'text-emerald-800' : '' }}">
+                                        @if ($status === 'implemented') <x-icon name="check" class="size-3.5" /> @endif
+                                        {{ $label }}
+                                    </button>
+                                </form>
+                            @endforeach
+                        </div>
+                    </div>
+                @endif
+
+                <details class="group mt-3 border-t border-slate-100 pt-3">
                     <summary class="flex cursor-pointer list-none items-center gap-1.5 text-sm font-medium text-electric select-none hover:text-electric-600">
                         <x-icon name="chevron" class="size-4 transition-transform group-open:rotate-90" />
                         Kenapa saran ini muncul?

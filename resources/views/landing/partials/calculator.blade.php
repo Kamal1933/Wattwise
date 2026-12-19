@@ -33,7 +33,7 @@
                             data-name="{{ $preset['name'] }}"
                             data-category="{{ $preset['category'] }}"
                             data-watt="{{ $preset['watt'] }}"
-                            data-factor="{{ $preset['factor'] }}"
+                            data-factor="{{ \App\Models\Appliance::defaultUsageFactorFor($preset['category']) }}"
                         >
                             <div class="flex items-start justify-between gap-3">
                                 <label class="flex min-w-0 flex-1 cursor-pointer items-start gap-3">

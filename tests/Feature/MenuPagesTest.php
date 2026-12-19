@@ -39,10 +39,8 @@ class MenuPagesTest extends TestCase
     {
         return [
             'dashboard' => ['dashboard', 'Dashboard'],
-            'analysis' => ['analysis.index', 'Analisis Konsumsi Energi'],
-            'recommendations' => ['recommendations.index', 'Rekomendasi Penghematan Energi'],
+            'analysis' => ['analysis.index', 'Analisis & Rekomendasi'],
             'appliances' => ['appliances.index', 'Data Peralatan Elektronik'],
-            'history' => ['history.index', 'Riwayat Analisis'],
             'reports' => ['reports.index', 'Laporan Konsumsi Energi'],
             'profile' => ['profile.index', 'Profil Pengguna'],
             'settings' => ['settings.index', 'Pengaturan'],
@@ -84,24 +82,22 @@ class MenuPagesTest extends TestCase
         $this->get(route($route))->assertOk()->assertDontSee($this->household->name);
     }
 
-    public function test_analysis_page_shows_input_form_calculation_and_inference(): void
+    public function test_analysis_page_combines_recommendations_inference_and_calculation(): void
     {
         $this->get(route('analysis.index'))
             ->assertOk()
-            ->assertSee('Masukkan peralatan elektronik')
-            ->assertSee(route('households.appliances.store', $this->household), false)
+            ->assertSee('Potensi hemat energi')
+            ->assertSee('Potensi hemat biaya')
+            ->assertSee('Kenapa saran ini muncul?')
+            ->assertSee('Alasan sistem pakar')
             ->assertSee('Rincian perhitungan')
-            ->assertSee('Hasil analisis sistem pakar')
             ->assertSee('Cara WattWise menghitung');
     }
 
-    public function test_recommendations_page_shows_kwh_and_rupiah_savings(): void
+    public function test_links_to_merged_menus_redirect_to_their_new_page(): void
     {
-        $this->get(route('recommendations.index'))
-            ->assertOk()
-            ->assertSee('Potensi hemat energi')
-            ->assertSee('Potensi hemat biaya')
-            ->assertSee('Kenapa saran ini muncul?');
+        $this->get('/recommendations')->assertRedirect(route('analysis.index'));
+        $this->get('/history')->assertRedirect(route('reports.index'));
     }
 
     public function test_appliance_detail_page_shows_specs_and_history(): void
@@ -140,12 +136,12 @@ class MenuPagesTest extends TestCase
         $this->get(route('history.show', $period))->assertForbidden();
     }
 
-    public function test_history_lists_periods_and_shows_a_snapshot(): void
+    public function test_report_lists_periods_and_links_to_a_snapshot(): void
     {
         $this->get(route('analysis.index'));
         $period = $this->household->calculationPeriods()->first();
 
-        $this->get(route('history.index'))
+        $this->get(route('reports.index'))
             ->assertOk()
             ->assertSee($period->period_name)
             ->assertSee(route('history.show', $period), false);

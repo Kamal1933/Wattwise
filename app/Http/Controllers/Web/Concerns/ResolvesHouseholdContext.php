@@ -129,7 +129,7 @@ trait ResolvesHouseholdContext
     /**
      * Return to the page the user came from (fallback: the given route) with a flash message.
      */
-    protected function backWithStatus(string $message, string $fallbackRoute = 'dashboard'): RedirectResponse
+    protected function backWithStatus(string $message, string $fallbackRoute = 'dashboard', ?string $fragment = null): RedirectResponse
     {
         $previous = url()->previous();
         $isUsable = $previous
@@ -137,6 +137,10 @@ trait ResolvesHouseholdContext
             && rtrim($previous, '/') !== rtrim(url('/'), '/')
             && str_starts_with($previous, url('/'));
         $target = $isUsable ? $previous : route($fallbackRoute);
+
+        if ($fragment) {
+            $target = strtok($target, '#').'#'.$fragment;
+        }
 
         return redirect()->to($target)->with('status', $message);
     }

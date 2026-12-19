@@ -118,10 +118,16 @@ class ApplianceArt extends Component
         }
 
         $fileName = self::DEFAULT_PHOTO_NAMES[$type] ?? $type;
-        foreach (self::PHOTO_EXTENSIONS as $extension) {
-            $relativePath = "images/appliances/{$fileName}.{$extension}";
-            if (is_file(public_path($relativePath))) {
-                return self::$defaultPhotoCache[$type] = asset($relativePath).'?v='.filemtime(public_path($relativePath));
+        // Accept "mesin-cuci.jpg" as well as "mesin cuci.jpg" / "mesin_cuci.jpg", since files
+        // are often saved from Explorer with spaces.
+        $candidates = array_unique([$fileName, str_replace('-', ' ', $fileName), str_replace('-', '_', $fileName)]);
+
+        foreach ($candidates as $candidate) {
+            foreach (self::PHOTO_EXTENSIONS as $extension) {
+                $relativePath = "images/appliances/{$candidate}.{$extension}";
+                if (is_file(public_path($relativePath))) {
+                    return self::$defaultPhotoCache[$type] = asset(str_replace(' ', '%20', $relativePath)).'?v='.filemtime(public_path($relativePath));
+                }
             }
         }
 

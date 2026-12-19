@@ -4,6 +4,10 @@ namespace App\Providers;
 
 use App\Models\ApplianceCategory;
 use App\Models\TariffRate;
+use App\Models\User;
+use Illuminate\Auth\Notifications\ResetPassword;
+use Illuminate\Notifications\Messages\MailMessage;
+use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\View;
 use Illuminate\Support\ServiceProvider;
 
@@ -22,6 +26,24 @@ class AppServiceProvider extends ServiceProvider
      */
     public function boot(): void
     {
+        // Administrator-only pages: knowledge base, PLN tariffs, appliance categories.
+        Gate::define('admin', fn (User $user): bool => $user->isAdmin());
+
+        // "Lupa kata sandi" email in Indonesian.
+        ResetPassword::toMailUsing(function (User $user, string $token): MailMessage {
+            $url = route('password.reset', ['token' => $token, 'email' => $user->getEmailForPasswordReset()]);
+            $minutes = config('auth.passwords.'.config('auth.defaults.passwords').'.expire');
+
+            return (new MailMessage)
+                ->subject('Atur Ulang Kata Sandi WattWise')
+                ->greeting('Halo, '.$user->name.'!')
+                ->line('Kami menerima permintaan untuk mengatur ulang kata sandi akun WattWise Anda.')
+                ->action('Atur Ulang Kata Sandi', $url)
+                ->line('Tautan ini berlaku selama '.$minutes.' menit.')
+                ->line('Jika Anda tidak meminta pengaturan ulang kata sandi, abaikan email ini. Kata sandi Anda tidak akan berubah.')
+                ->salutation('Salam hemat energi, Tim WattWise');
+        });
+
         View::share('rupiah', fn ($value, int $decimals = 0): string => 'Rp'.number_format((float) $value, $decimals, ',', '.'));
         View::share('number', fn ($value, int $decimals = 1): string => number_format((float) $value, $decimals, ',', '.'));
         View::share('severityMeta', [

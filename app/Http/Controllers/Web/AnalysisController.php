@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Web;
 
 use App\Http\Controllers\Controller;
 use App\Http\Controllers\Web\Concerns\ResolvesHouseholdContext;
+use App\Models\ApplianceCategory;
 use App\Models\CalculationPeriod;
 use App\Models\ExpertRule;
 use App\Models\Household;
@@ -15,7 +16,7 @@ use Illuminate\Support\Facades\Gate;
 use Illuminate\View\View;
 
 /**
- * Analisis Konsumsi Energi: appliance input, step-by-step calculation, and the inference trace.
+ * Analisis & Rekomendasi: recommendations, the inference trace behind them, and the calculation details.
  */
 class AnalysisController extends Controller
 {
@@ -48,7 +49,7 @@ class AnalysisController extends Controller
     /**
      * Replay forward chaining (without saving) to show which rule fired in which cycle.
      *
-     * @return list<array{cycle: int, rule_code: string, title: string, subject: string, derived: string|null, used: list<string>, recommends: bool}>
+     * @return list<array{cycle: int, rule_code: string, title: string, subject: string, derived: string|null, used: list<string>, recommends: bool, if_then: array{if: list<string>, facts: list<string>, then: list<string>, group: int|null, group_count: int}}>
      */
     protected function inferenceSteps(?CalculationPeriod $period): array
     {
@@ -59,7 +60,10 @@ class AnalysisController extends Controller
         $rules = ExpertRule::with('conditions')->where('is_active', true)->orderBy('priority')->orderBy('id')->get();
         $result = $this->expertEngine->infer($this->expertEngine->extractWorkingMemory($period), $rules);
 
-        return array_map(function (array $firing): array {
+        // Show category codes and booleans in conditions as words, as on the Basis Aturan page.
+        $valueLabels = ApplianceCategory::pluck('name', 'code')->all() + ['true' => 'ya', 'false' => 'tidak'];
+
+        return array_map(function (array $firing) use ($valueLabels): array {
             $rule = $firing['rule'];
             $derived = collect($firing['asserted'])
                 ->map(fn (string $value, string $fact): string => $this->explanationGenerator->labelFor($fact).' = '.$this->explanationGenerator->formatFact($fact, $value))
@@ -73,6 +77,7 @@ class AnalysisController extends Controller
                 'derived' => $derived,
                 'used' => array_values(array_unique($firing['derived_from'])),
                 'recommends' => (bool) $rule->produces_recommendation,
+                'if_then' => $this->explanationGenerator->describeIfThen($rule, $firing['matched_conditions'], $firing['facts'], $valueLabels),
             ];
         }, $result['firings']);
     }

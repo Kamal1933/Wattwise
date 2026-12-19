@@ -27,6 +27,7 @@ class ExpertRule extends Model
         'produces_recommendation',
         'severity',
         'priority',
+        'saving_percent',
         'is_active',
     ];
 
@@ -34,6 +35,7 @@ class ExpertRule extends Model
     {
         return [
             'priority' => 'integer',
+            'saving_percent' => 'float',
             'is_active' => 'boolean',
             'produces_recommendation' => 'boolean',
         ];
@@ -62,5 +64,28 @@ class ExpertRule extends Model
     public function history(): HasMany
     {
         return $this->hasMany(RecommendationHistory::class, 'rule_id');
+    }
+
+    /**
+     * Delete the rule, or deactivate it when earlier analyses still reference it.
+     *
+     * Recommendation history keeps a foreign key to the rule that produced it, so removing a used
+     * rule would destroy past results. A deactivated rule stops firing but stays explainable.
+     *
+     * @return int Number of history records that prevented deletion (0 means it was deleted).
+     */
+    public function deleteOrDeactivate(): int
+    {
+        $usage = $this->history()->count();
+
+        if ($usage > 0) {
+            $this->update(['is_active' => false]);
+
+            return $usage;
+        }
+
+        $this->delete();
+
+        return 0;
     }
 }

@@ -1,4 +1,5 @@
 @import 'tailwindcss';
+@import './interactions.css';
 
 @source '../../vendor/laravel/framework/src/Illuminate/Pagination/resources/views/*.blade.php';
 @source '../../storage/framework/views/*.php';
@@ -86,6 +87,120 @@
 
 @utility field-hint {
     @apply mt-1 text-xs text-slate-500;
+}
+
+/*
+ * Sidebar lantern accent: a small lamp hangs in the gutter left of the menu and
+ * swings to the item the user points at. Purely decorative, menu styling is unchanged.
+ */
+.nav-lantern {
+    --lantern-top: 0px;
+    position: absolute;
+    top: 0;
+    left: 0.0625rem;
+    width: 0.875rem;
+    height: 100%;
+    pointer-events: none;
+    z-index: 1;
+    opacity: 0;
+    transition: opacity 0.4s ease;
+}
+
+.nav-lantern.is-ready {
+    opacity: 1;
+}
+
+.nav-lantern__cord {
+    position: absolute;
+    top: 0;
+    left: 50%;
+    width: 1px;
+    height: var(--lantern-top);
+    transform: translateX(-50%);
+    background: linear-gradient(to bottom, rgb(148 163 184 / 0), rgb(148 163 184 / 0.7) 1.5rem);
+}
+
+.nav-lantern__body {
+    position: absolute;
+    top: var(--lantern-top);
+    left: 0;
+    width: 0.875rem;
+    transform-origin: 50% 0;
+}
+
+.nav-lantern.is-animated .nav-lantern__cord {
+    transition: height 0.7s cubic-bezier(0.34, 1.35, 0.64, 1);
+}
+
+.nav-lantern.is-animated .nav-lantern__body {
+    transition: top 0.7s cubic-bezier(0.34, 1.35, 0.64, 1);
+}
+
+.nav-lantern__body.is-swinging {
+    animation: nav-lantern-swing 1.6s ease-out;
+}
+
+.nav-lantern__svg {
+    position: relative;
+    display: block;
+    width: 100%;
+    height: auto;
+    filter: drop-shadow(0 0 3px rgb(251 191 36 / 0.65));
+}
+
+.nav-lantern__glow {
+    position: absolute;
+    top: 55%;
+    left: 50%;
+    width: 4.5rem;
+    height: 4.5rem;
+    border-radius: 9999px;
+    transform: translate(-50%, -50%);
+    background: radial-gradient(circle, rgb(251 191 36 / 0.32), rgb(251 146 60 / 0.12) 40%, transparent 70%);
+    animation: nav-lantern-flicker 3.2s ease-in-out infinite;
+}
+
+.nav-lantern__flame {
+    transform-origin: 50% 80%;
+    animation: nav-lantern-flicker 2.4s ease-in-out infinite;
+}
+
+/* The item the lantern hangs at gets a warm glow and a small lit dot */
+[data-lantern-nav] a[data-lantern-lit] {
+    text-shadow: 0 0 14px rgb(251 191 36 / 0.55);
+}
+
+[data-lantern-nav] a::after {
+    content: '';
+    margin-left: auto;
+    width: 0.375rem;
+    height: 0.375rem;
+    border-radius: 9999px;
+    background: #FBBF24;
+    box-shadow: 0 0 8px 2px rgb(251 191 36 / 0.7);
+    opacity: 0;
+    transform: scale(0.4);
+    transition: opacity 0.3s ease, transform 0.3s ease;
+}
+
+[data-lantern-nav] a[data-lantern-lit]::after {
+    opacity: 1;
+    transform: scale(1);
+}
+
+@keyframes nav-lantern-swing {
+    0% { transform: rotate(var(--lantern-swing, 0deg)); }
+    22% { transform: rotate(calc(var(--lantern-swing, 0deg) * -0.6)); }
+    45% { transform: rotate(calc(var(--lantern-swing, 0deg) * 0.35)); }
+    68% { transform: rotate(calc(var(--lantern-swing, 0deg) * -0.15)); }
+    100% { transform: rotate(0deg); }
+}
+
+@keyframes nav-lantern-flicker {
+    0%, 100% { opacity: 1; }
+    30% { opacity: 0.82; }
+    55% { opacity: 0.95; }
+    75% { opacity: 0.86; }
 }
 
 @media (prefers-reduced-motion: reduce) {

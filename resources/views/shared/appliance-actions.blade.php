@@ -7,7 +7,6 @@
         'power_watt' => (float) $appliance->power_watt,
         'daily_hours' => (float) $appliance->daily_hours,
         'days_per_month' => $appliance->days_per_month,
-        'usage_factor' => (float) $appliance->usage_factor,
         'photo_url' => $appliance->photoUrl(),
     ];
 @endphp

@@ -19,19 +19,6 @@
                     <x-icon name="plus" class="size-4" />
                     Tambah perangkat
                 </button>
-                <button type="button" class="btn border border-white/30 bg-white/10 text-white hover:bg-white/20" data-dialog-open="dialog-meter-reading">
-                    <x-icon name="meter" class="size-4" />
-                    Catat meteran
-                </button>
-                @if ($activeAppliances->isNotEmpty())
-                    <form method="POST" action="{{ route('households.reanalyze', $household) }}">
-                        @csrf
-                        <button type="submit" class="btn border border-white/30 bg-white/10 text-white hover:bg-white/20">
-                            <x-icon name="refresh" class="size-4" />
-                            Analisis ulang
-                        </button>
-                    </form>
-                @endif
             </div>
         </div>
 

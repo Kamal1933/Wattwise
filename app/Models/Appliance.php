@@ -38,6 +38,38 @@ class Appliance extends Model
     }
 
     /**
+     * Usage factor per category code. Users no longer enter this value (it is not in the
+     * form validation, so it cannot be mass-assigned from a request); the system
+     * applies it so that "hours switched on" stays a simple, literal input.
+     * A fridge is plugged in 24 hours but its compressor only runs about half the time.
+     *
+     * @var array<string, float>
+     */
+    public const USAGE_FACTOR_BY_CATEGORY = [
+        'refrigeration' => 0.5,
+    ];
+
+    public static function defaultUsageFactorFor(?string $categoryCode): float
+    {
+        return self::USAGE_FACTOR_BY_CATEGORY[$categoryCode] ?? 1.0;
+    }
+
+    protected static function booted(): void
+    {
+        static::saving(function (Appliance $appliance): void {
+            // Existing values are kept; only new appliances without a factor, or a
+            // change of category, get the system default.
+            $needsDefault = $appliance->usage_factor === null
+                || ($appliance->exists && $appliance->isDirty('category_id'));
+
+            if ($needsDefault) {
+                $code = ApplianceCategory::whereKey($appliance->category_id)->value('code');
+                $appliance->usage_factor = self::defaultUsageFactorFor($code);
+            }
+        });
+    }
+
+    /**
      * Public URL of the uploaded photo, or null when the appliance has none.
      * Built from the current host (not APP_URL) so it also works on Laragon's *.test domains.
      */

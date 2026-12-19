@@ -20,7 +20,6 @@
             @else
                 @include('dashboard.partials.kpis')
                 @include('shared.consumption-overview')
-                @include('dashboard.partials.quick-tips')
 
                 {{-- Recommendation summary --}}
                 <section aria-labelledby="dashboard-recs-title" class="card p-6">
@@ -33,7 +32,7 @@
                                 ({{ $number($summary->savingKwh) }} kWh).
                             </p>
                         </div>
-                        <a href="{{ route('recommendations.index') }}" class="btn-secondary">Lihat semua</a>
+                        <a href="{{ route('analysis.index') }}" class="btn-secondary">Lihat semua</a>
                     </div>
 
                     @if ($summary->recommendations->isNotEmpty())
