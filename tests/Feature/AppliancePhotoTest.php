@@ -136,15 +136,15 @@ class AppliancePhotoTest extends TestCase
 
     public function test_default_photo_name_with_spaces_is_also_recognised(): void
     {
-        $path = public_path('images/appliances/mesin cuci.jpeg');
-        $photo = UploadedFile::fake()->image('mesin cuci.jpeg');
+        $path = public_path('images/appliances/pompa air.jpeg');
+        $photo = UploadedFile::fake()->image('pompa air.jpeg');
         copy($photo->getPathname(), $path);
         ApplianceArt::flushDefaultPhotoCache();
 
         try {
             $this->assertSame(
-                asset('images/appliances/mesin%20cuci.jpeg').'?v='.filemtime($path),
-                ApplianceArt::defaultPhotoFor('washer')
+                asset('images/appliances/pompa%20air.jpeg').'?v='.filemtime($path),
+                ApplianceArt::defaultPhotoFor('pump')
             );
         } finally {
             unlink($path);

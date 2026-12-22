@@ -202,7 +202,7 @@ class MenuPagesTest extends TestCase
         ])->assertSessionHasErrorsIn('password', 'current_password');
 
         $this->put(route('profile.password'), [
-            'current_password' => 'password123',
+            'current_password' => config('seeding.demo_password'),
             'password' => 'rahasia-baru',
             'password_confirmation' => 'rahasia-baru',
         ])->assertRedirect(route('profile.index'));

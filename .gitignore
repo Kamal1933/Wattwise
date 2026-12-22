@@ -31,3 +31,6 @@ bin/
 obj/
 *.user
 
+# Arsip bisa memuat .env
+*.tgz
+*.tar.gz

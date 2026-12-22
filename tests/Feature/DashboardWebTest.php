@@ -48,7 +48,7 @@ class DashboardWebTest extends TestCase
 
         $this->post(route('login.attempt'), [
             'email' => 'budi@wattwise.local',
-            'password' => 'password123',
+            'password' => config('seeding.demo_password'),
         ])->assertRedirect(route('dashboard'));
 
         $this->assertAuthenticatedAs($this->household->user);
