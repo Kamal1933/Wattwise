@@ -250,10 +250,10 @@ CREATE TABLE `recommendation_history` (
 -- SEED DATA: OFFICIAL TARIFFS, CATEGORIES, EXPERT RULES & INITIAL USERS
 -- =====================================================================
 
--- Users (Default password: 'password123' bcrypt hashed)
+-- Users (password acak yang tidak diketahui siapa pun; atur ulang sebelum dipakai login)
 INSERT INTO `users` (`id`, `name`, `email`, `password`, `role`) VALUES
-(1, 'Administrator WattWise', 'admin@wattwise.local', '$2y$12$fTeq.bJ2Kk1k18u3p1jVgeYd9m25kQ4iE.yF9fF13x.mGyQ7HkQ1i', 'admin'),
-(2, 'Keluarga Budi Santoso', 'budi@wattwise.local', '$2y$12$fTeq.bJ2Kk1k18u3p1jVgeYd9m25kQ4iE.yF9fF13x.mGyQ7HkQ1i', 'user');
+(1, 'Administrator WattWise', 'admin@wattwise.local', '$2y$12$9u.JvRzt9MCdgyVZhoc0ReJIJ67Z6mNKjniKu9L/56mc5z3NDAIUy', 'admin'),
+(2, 'Keluarga Budi Santoso', 'budi@wattwise.local', '$2y$12$J7g0T6HEMRbUn4olALPJsuFCZmN2CdWiYpfxulISXcn3PigT1CQTe', 'user');
 
 -- Indonesian Standard PLN Tariff Rates (Golongan Rumah Tangga 2026)
 INSERT INTO `tariff_rates` (`id`, `code`, `name`, `power_limit_va`, `rate_per_kwh`, `base_fee`, `valid_from`, `valid_to`, `is_active`) VALUES

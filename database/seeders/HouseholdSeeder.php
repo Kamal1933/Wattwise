@@ -9,6 +9,7 @@ use App\Models\TariffRate;
 use App\Models\User;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Str;
 
 class HouseholdSeeder extends Seeder
 {
@@ -18,7 +19,7 @@ class HouseholdSeeder extends Seeder
             ['email' => 'admin@wattwise.local'],
             [
                 'name' => 'Administrator WattWise',
-                'password' => Hash::make('password123'),
+                'password' => $this->seedPassword('admin@wattwise.local', 'admin_password'),
                 'role' => 'admin',
             ]
         );
@@ -27,7 +28,7 @@ class HouseholdSeeder extends Seeder
             ['email' => 'budi@wattwise.local'],
             [
                 'name' => 'Keluarga Budi Santoso',
-                'password' => Hash::make('password123'),
+                'password' => $this->seedPassword('budi@wattwise.local', 'demo_password'),
                 'role' => 'user',
             ]
         );
@@ -177,5 +178,23 @@ class HouseholdSeeder extends Seeder
                 $applianceData
             );
         }
+    }
+
+    /**
+     * Password hash for a seeded account. It comes from the environment and is never
+     * written in the repository. Without one, a new account gets a random password
+     * that nobody knows, and an existing account keeps its current password.
+     */
+    protected function seedPassword(string $email, string $configKey): string
+    {
+        $password = config("seeding.{$configKey}");
+
+        if (filled($password)) {
+            return Hash::make($password);
+        }
+
+        $this->command?->warn("Password {$email} belum diatur di environment.");
+
+        return User::where('email', $email)->value('password') ?? Hash::make(Str::random(40));
     }
 }
